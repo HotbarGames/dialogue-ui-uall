@@ -11,6 +11,7 @@
 --   npc     QuestFrame's title (GossipHooks PinNpcTitle: npcNames)               setting gossip
 --   title   a closed bag window's title (StorageHooks: uiStrings, items, NPCs,
 --           then quest titles by English name)                                  setting interface.storage
+--   item and spell names: Rewards.lua. Reply options, list titles, NPC name, redraw on UALLF's key: Live.lua.
 --
 -- Where it goes in: Dialogue UI has no public hook for these, so we wrap methods of its global
 -- frame DUIQuestFrame and its global button mixins, swapping the English argument before Dialogue
@@ -140,7 +141,7 @@ local function UA(kind, en, quiet)
     if not quiet then pcall(Count, kind, en, ua) end
     return ua
 end
-ns.UA = UA
+ns.UA, ns.ORACLE, ns.GATES, ns.Ask = UA, ORACLE, GATES, Ask   -- Rewards.lua adds item and spell oracles
 
 -- ── Wrapping Dialogue UI ────────────────────────────────────────────────────────
 
@@ -172,21 +173,6 @@ local function ShowOriginal()
     return type(db) == "table" and db.TranslatorShowOriginalText == true
 end
 
--- A reply option's text: "<key>. " (the bound key, "1." by default) + the option, maybe coloured.
-local function OptionText(name)
-    local prefix, rest = name:match("^([%w%-]+%. )(.+)$")
-    local ua = rest and UA("talk", StripColor(rest))
-    if not ua then
-        if prefix and prefix:find("^%d+%. $") then return nil end   -- a number: it was a key prefix
-        prefix, rest = nil, name
-        ua = UA("talk", StripColor(name))
-        if not ua then return nil end
-    end
-    local color = rest:match("^(|c%x%x%x%x%x%x%x%x)") or rest:match("^(|cn[%w_]+:)")
-    if color and rest:sub(-2) == "|r" then ua = color .. ua .. "|r" end
-    return (prefix or "") .. ua
-end
-
 -- A quest in an NPC's list, by English name; on Forever after its level ("|cffe9c21b30|r  ", spaces until cached), kept.
 -- UALLF's bag lookup checks UI strings and NPC names before quest titles: such a hit isn't the quest's own, keep English.
 local function ListTitle(name)
@@ -199,12 +185,13 @@ end
 
 -- Buttons: reply options, quests in an NPC's list, Accept/Decline/Continue/Complete/Goodbye...
 -- Every button label goes through SetButtonText, which measures it right after (Layout).
+-- Reply options (Live.lua) and list titles (Live.lua's SetQuestName, by the title alone; this is the fallback).
 local function ButtonText(self, name)
     local t = self.type
     if t == "gossip" then
-        return OptionText(name)
+        return ns.OptionText and ns.OptionText(name, StripColor)
     elseif t == "availableQuest" or t == "activeQuest" then
-        return ListTitle(name)
+        return not ns.questNamed and ListTitle(name) or nil
     elseif t == "complete" and name == (_G.COMPLETE or "Complete") then
         return UA("label", "Complete Quest")   -- UALLF's "Complete" is the adjective
     end
@@ -358,6 +345,8 @@ local function Install()
         return function(self, offsetY, text, ...)
             if Text(text) and (Same(text, _G.REWARD_CHOOSE) or Same(text, _G.REWARD_CHOICES)) then
                 text = Try(UA, "label", text) or text
+            elseif Text(text) and self.handler == "HandleQuestProgress" and ns.ProgressLines then
+                text = Try(ns.ProgressLines, text) or text   -- "- Linen Cloth: 3/10" (Rewards.lua)
             end
             return orig(self, offsetY, text, ...)
         end

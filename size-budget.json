@@ -1,10 +1,10 @@
 {
   "files": {
     "DialogueUI_UALL/Core.lua": {
-      "lines": 466
+      "lines": 465
     },
     "DialogueUI_UALL/Window.lua": {
-      "lines": 456
+      "lines": 445
     },
     "docs/logo/prompt.txt": {
       "maxLine": 949

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.2
+
+- Rewards speak Ukrainian too: item and spell names on the reward and required-item buttons come from
+  UALL Forever.
+- Progress page: lines like "- Linen Cloth: 3/10" get the item's or NPC's name from UALL Forever. The cloth
+  still has to be collected by hand.
+- Reply options are looked up by the exact text the game sends; Dialogue UI's key label and colour stay as
+  it draws them.
+- "Show NPC Name On Page" now puts the NPC's name before the translated quest text as well.
+- Hold UALL Forever's show-English key and the open window switches at once, no need to close and reopen it.
+
+**Українською:** нагороди теж заговорили українською: назви предметів і заклять на кнопках нагород і потрібних
+предметів беруться з UALL Forever. На сторінці прогресу рядки на кшталт «- Linen Cloth: 3/10» отримують назву
+предмета чи NPC з UALL Forever (тканину, щоправда, досі треба збирати самому). Варіанти відповіді шукаються точно
+за текстом, який надсилає гра; клавіша й колір лишаються такими, як їх малює Dialogue UI. «Show NPC Name On Page» тепер
+ставить ім'я NPC і перед перекладеним текстом завдання. Затисніть клавішу UALL Forever для англійського тексту —
+і відкрите вікно перемкнеться одразу, без закривання.
+
 ## 1.0.1
 
 - Fixed: quest names in the NPC's list stayed English on Forever. Dialogue UI shows the quest's level in front

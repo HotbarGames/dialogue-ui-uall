@@ -22,9 +22,7 @@ local VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMet
 local LOG_SIZE = 30
 
 local function Print(msg)
-    if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cff4fc3f7DUI-UALL|r: " .. msg)
-    end
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff4fc3f7DUI-UALL|r: " .. msg) end
 end
 
 -- A usable non-empty string, or nil. Midnight-engine clients can hand out "secret" strings
@@ -99,7 +97,7 @@ local function QuestShowsOriginal()
         or type(s) ~= "table" and IsShiftKeyDown and IsShiftKeyDown() or false
 end
 
-ns.Text, ns.Same, ns.DB, ns.UALLFShowsOriginal = Text, Same, DB, UALLFShowsOriginal
+ns.Text, ns.Same, ns.DB, ns.UALLFShowsOriginal, ns.QuestShowsOriginal = Text, Same, DB, UALLFShowsOriginal, QuestShowsOriginal
 -- Window.lua: set while Dialogue UI's FormatQuestText runs; asked = it called our getter there,
 -- i.e. its translation is switched on.
 ns.qt = { active = false, asked = false }
@@ -366,7 +364,8 @@ local function Register()
     local ok, err = pcall(DialogueUIAPI.SetTranslator, {
         name = "UALL Forever",
         font = CyrFont,
-        questDataGetter = SafeGetUALLFQuest,
+        questDataGetter = function(id)   -- Live.lua puts "NPC name: " before the text when Dialogue UI would
+            local r = SafeGetUALLFQuest(id) local ok, named = pcall(ns.WithNpcName or error, r) return ok and named or r end,
     })
     db.registered = ok
     if not ok then
