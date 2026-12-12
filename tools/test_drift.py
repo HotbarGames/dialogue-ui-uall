@@ -85,6 +85,14 @@ class Drift(unittest.TestCase):
                               "--state", self.state], capture_output=True, text=True)
         self.assertEqual(out.returncode, 2)
 
+    def test_update_refuses_an_empty_folder(self):
+        empty = os.path.join(self.tmp.name, "Empty")
+        os.makedirs(empty)
+        out = subprocess.run([sys.executable, SCRIPT, "--addons", empty, "--state", self.state, "--update"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 2)
+        self.assertFalse(os.path.exists(self.state))
+
     def test_tracked_state_is_valid(self):
         with open(drift.STATE, encoding="utf-8") as f:
             data = json.load(f)

@@ -2,6 +2,7 @@
 
     python3 tools/drift.py            exit 0: nothing changed; exit 1: one line per change
     python3 tools/drift.py --update   record today's state in tools/drift.json
+    exit 2: the AddOns folder is missing, or (--update) none of the checked files is in it
 
 drift.json holds only version strings and sha1 sums of the installed files our code leans on
 (UALLF's hooks behind our oracles, Dialogue UI's version for its private methods we wrap):
@@ -79,6 +80,9 @@ def main(argv=None):
         return 2
     new = snapshot(addons)
     if args.update:
+        if all(v == MISSING for v in new.values()):
+            print(f"nothing found in {addons}: not recording (wrong --addons folder?)")
+            return 2
         with open(args.state, "w", encoding="utf-8", newline="\n") as f:
             json.dump(new, f, indent=1, sort_keys=True)
             f.write("\n")

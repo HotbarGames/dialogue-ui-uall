@@ -184,14 +184,14 @@ local function ListTitle(name)
 end
 
 -- Buttons: reply options, quests in an NPC's list, Accept/Decline/Continue/Complete/Goodbye...
--- Every button label goes through SetButtonText, which measures it right after (Layout).
--- Reply options (Live.lua) and list titles (Live.lua's SetQuestName, by the title alone; this is the fallback).
+-- Every button label goes through SetButtonText, which measures it right after (Layout). Reply options and list titles: Live.lua.
 local function ButtonText(self, name)
     local t = self.type
     if t == "gossip" then
-        return ns.OptionText and ns.OptionText(name, StripColor)
+        return ns.OptionText and ns.OptionText(self, name, StripColor)
     elseif t == "availableQuest" or t == "activeQuest" then
-        return not ns.questNamed and ListTitle(name) or nil
+        if ns.QuestLabel then return ns.QuestLabel(self, name, ListTitle) end
+        return ListTitle(name)
     elseif t == "complete" and name == (_G.COMPLETE or "Complete") then
         return UA("label", "Complete Quest")   -- UALLF's "Complete" is the adjective
     end

@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent / "DialogueUI_UALL"
-FILES = ["DialogueUI_UALL.toc", "Core.lua", "Window.lua", "Rewards.lua", "Live.lua","Logo.tga", "LICENSE.txt", "CHANGELOG.md"]
+FILES = ["DialogueUI_UALL.toc", "Core.lua", "Window.lua", "Rewards.lua", "Live.lua", "Logo.tga", "LICENSE.txt", "CHANGELOG.md"]
 
 version = re.search(r"^## Version:\s*(\S+)", (ADDON / FILES[0]).read_text(encoding="utf-8"), re.M).group(1)
 extra = sorted(p.name for p in ADDON.iterdir() if p.name not in FILES)

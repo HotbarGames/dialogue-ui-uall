@@ -1,41 +1,41 @@
--- Dialogue UI - UALL: parts of the window that follow Dialogue UI's own data and UALL Forever's
+-- Dialogue UI - UALL: parts of the window that follow the game's own data and UALL Forever's
 -- show-the-English key. Same rules as Window.lua: UALLF's words only (through Window.lua's oracles),
--- every wrapper calls the original outside our pcall, any error of ours leaves the English.
+-- any error of ours leaves the English.
 --
---   Reply options: SetGossip gets the option's text from the game (data.name). We look up exactly that
---     text and swap it inside the label, so the key prefix ("1. ") and Dialogue UI's colour stay.
---     Labels SetGossip didn't draw ("Show answer.") go the old way: the label without its key prefix.
---   Quests in an NPC's list: SetQuestName gets the title alone (questInfo.title); Dialogue UI adds the
---     level itself. We hand it a copy with UALLF's title. (UALLF looks titles up by English name here:
---     its table by quest ID is not reachable from outside.) Window.lua's ListTitle stays as the fallback.
+--   Reply options and quests in an NPC's list: Window.lua's SetButtonText wrapper asks here first.
+--     Dialogue UI keeps on each button what it shows (gossipOptionID, questID); we ask the game for that
+--     option's or quest's English text and swap exactly that part of the label, so the key prefix ("1. "),
+--     Forever's quest level and Dialogue UI's colours stay as it drew them. A label the game's text
+--     isn't in ("Show answer.", a renamed option) goes the old way (ByLabel, Window.lua's ListTitle).
+--     (UALLF looks quest titles up by English name: its table by quest ID is not reachable from outside.)
 --   NPC name on the page: with Dialogue UI's "Show NPC Name On Page" on, it writes "Name: " before
 --     the quest text, but not before a translation. We add it, with UALLF's name for the NPC.
 --   UALLF's original key (Shift by default, its settings can change it): Dialogue UI draws its page
---     once, so when the key's state flips we ask it to redraw (its own OnSettingsChanged, as after a
---     change of its own settings).
+--     once, so when the key's state flips we draw the open quest page again, keeping the picked reward.
+--     Gossip pages are left as they are: drawing them again drops the earlier lines shown above and
+--     can make Dialogue UI auto-pick an option.
 
 local _, ns = ...
 local Text, Same, UA = ns.Text, ns.Same, ns.UA
 if not (Text and Same and UA) then return end   -- Core.lua or Window.lua didn't load: stay English
-
-local wrapped = setmetatable({}, { __mode = "k" })
-
-local function Wrap(obj, key, make)   -- obj[key] = make(original); once per object and key
-    if type(obj) ~= "table" or type(obj[key]) ~= "function" then return end
-    wrapped[obj] = wrapped[obj] or {}
-    if wrapped[obj][key] then return end
-    wrapped[obj][key] = true
-    obj[key] = make(obj[key])
-end
 
 local function Try(fn, ...)
     local ok, res = pcall(fn, ...)
     if ok then return res end
 end
 
--- ── Reply options ───────────────────────────────────────────────────────────────
+-- `label` with the game's English `en` at its end (or anywhere, for options) swapped for `ua`.
+local function Swap(label, en, ua, anywhere)
+    local s, e
+    if anywhere then
+        s, e = label:find(en, 1, true)
+    elseif #label >= #en and label:sub(-#en) == en then
+        s, e = #label - #en + 1, #label
+    end
+    if s then return label:sub(1, s - 1) .. ua .. label:sub(e + 1) end
+end
 
-local pending   -- data.name of the option SetGossip is drawing now
+-- ── Reply options ───────────────────────────────────────────────────────────────
 
 -- The label without its key prefix ("<key>. ", "1." by default), maybe coloured.
 local function ByLabel(name, Strip)
@@ -52,45 +52,50 @@ local function ByLabel(name, Strip)
     return (prefix or "") .. ua
 end
 
+-- The game's English for the option with this ID (C_GossipInfo, the list Dialogue UI drew from).
+local function OptionEnglish(id)
+    if id == nil or not (C_GossipInfo and C_GossipInfo.GetOptions) then return nil end
+    for _, o in ipairs(C_GossipInfo.GetOptions() or {}) do
+        if type(o) == "table" and o.gossipOptionID == id then return Text(o.name) end
+    end
+end
+
 -- Window.lua's ButtonText calls this for every reply option label (Strip: its colour-code remover).
-function ns.OptionText(name, Strip)
-    local en = pending and Text(Strip(pending))
-    local s, e
-    if en then s, e = name:find(en, 1, true) end
-    if not s then return ByLabel(name, Strip) end   -- not from SetGossip, or Dialogue UI renamed the option
+function ns.OptionText(button, name, Strip)
+    local en = Try(OptionEnglish, button.gossipOptionID)
+    en = en and Strip(en)
+    if not (en and name:find(en, 1, true)) then return ByLabel(name, Strip) end
     local ua = UA("talk", en)
-    return ua and (name:sub(1, s - 1) .. ua .. name:sub(e + 1))
+    return ua and Swap(name, en, ua, true)
 end
 
 -- ── Quests in an NPC's list ─────────────────────────────────────────────────────
 
--- UALLF's bag lookup checks UI strings and NPC names before quest titles: such a hit isn't the quest's own.
-local function ListTitleUA(questInfo)
-    local en = type(questInfo) == "table" and Text(questInfo.title)
-    local ua = en and UA("title", en)
-    if ua and (Same(ua, UA("label", en, true)) or Same(ua, UA("npc", en, true))) then return nil end
-    return ua
+-- The game's English title for this quest ID: the gossip lists, else the quest greeting's.
+local function QuestEnglish(questID)
+    if type(questID) ~= "number" or questID <= 0 then return nil end
+    local G = C_GossipInfo or {}
+    for _, get in ipairs({ G.GetAvailableQuests or false, G.GetActiveQuests or false }) do
+        for _, q in ipairs(get and get() or {}) do
+            if type(q) == "table" and q.questID == questID then return Text(q.title) end
+        end
+    end
+    for i = 1, (GetNumAvailableQuests and GetNumAvailableQuests() or 0) do
+        if select(5, GetAvailableQuestInfo(i)) == questID then return Text(GetAvailableTitle(i)) end
+    end
+    for i = 1, (GetNumActiveQuests and GetNumActiveQuests() or 0) do
+        if GetActiveQuestID(i) == questID then return Text(GetActiveTitle(i)) end
+    end
 end
 
-local function WrapOptionButton(obj)
-    Wrap(obj, "SetGossip", function(orig)
-        return function(self, data, ...)
-            pending = type(data) == "table" and Try(Text, data.name) or nil
-            local a, b = orig(self, data, ...)
-            pending = nil
-            return a, b
-        end
-    end)
-    Wrap(obj, "SetQuestName", function(orig)
-        return function(self, questInfo, ...)
-            local ua = Try(ListTitleUA, questInfo)
-            local info = ua and setmetatable({ title = ua }, { __index = questInfo }) or questInfo
-            ns.questNamed = true   -- looked up here: Window.lua's ListTitle skips this label
-            local a, b = orig(self, info, ...)
-            ns.questNamed = false
-            return a, b
-        end
-    end)
+-- Window.lua's ButtonText calls this for quest buttons; `fallback` is its ListTitle (by the label alone).
+-- UALLF's bag lookup checks UI strings and NPC names before quest titles: such a hit isn't the quest's own.
+function ns.QuestLabel(button, name, fallback)
+    local en = Try(QuestEnglish, button.questID)
+    if not (en and Swap(name, en, "")) then return fallback(name) end
+    local ua = UA("title", en)
+    if ua and (Same(ua, UA("label", en, true)) or Same(ua, UA("npc", en, true))) then return nil end
+    return ua and Swap(name, en, ua)
 end
 
 -- ── NPC name before the quest text ──────────────────────────────────────────────
@@ -119,34 +124,44 @@ local function ShowsOriginal()
     return ok and v or false
 end
 
-local function Redraw()
+-- Quest pages whose drawing depends only on the quest; the Complete page's picked reward is put back.
+local QUEST_PAGES = { HandleQuestDetail = true, HandleQuestProgress = true, HandleQuestComplete = true }
+
+local function PageToRedraw()
     local f = _G.DUIQuestFrame
-    if type(f) ~= "table" or type(f.OnSettingsChanged) ~= "function" then return end
-    if f.IsVisible and not f:IsVisible() then return end
-    f:OnSettingsChanged()
+    if type(f) ~= "table" or not (f.IsVisible and f:IsVisible()) then return nil end
+    local h = f.handler
+    if QUEST_PAGES[h] and type(f[h]) == "function" then return f, h end
+end
+
+-- Dialogue UI's own calls stay outside our pcall: its errors stay its own.
+local function Redraw()
+    local ok, f, h = pcall(PageToRedraw)
+    if not (ok and f) then return end
+    local choice = f.rewardChoiceID
+    f[h](f)
+    if choice ~= nil and f.rewardChoiceID == nil and type(f.SelectRewardChoice) == "function" then
+        f:SelectRewardChoice(choice)
+    end
 end
 ns.Redraw = Redraw
 
-local shown = ShowsOriginal()   -- UALLF's settings are loaded: it is our dependency
+-- Next frame, once per frame: Core.lua answers Dialogue UI from its per-frame cache within one frame.
+local shown, queued = ShowsOriginal(), false   -- UALLF's settings are loaded: it is our dependency
+local function RedrawNow()
+    queued = false
+    Redraw()
+end
 local keyWatch = CreateFrame("Frame")
 keyWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
 keyWatch:SetScript("OnEvent", function()
     local now = ShowsOriginal()
-    if now == shown then return end
-    shown = now
-    Try(Redraw)
+    if now == shown or queued then
+        shown = now
+        return
+    end
+    shown, queued = now, true
+    if not pcall(C_Timer.After, 0, RedrawNow) then queued = false end
 end)
 
-local function Install()
-    local f = _G.DUIQuestFrame
-    WrapOptionButton(_G.DUIDialogOptionButtonMixin)   -- buttons Dialogue UI creates later
-    if type(f) ~= "table" then return false end
-    WrapOptionButton(f.AcceptButton)
-    WrapOptionButton(f.ExitButton)
-    if type(f.optionButtonPool) == "table" and f.optionButtonPool.ProcessAllObjects then
-        pcall(f.optionButtonPool.ProcessAllObjects, f.optionButtonPool, WrapOptionButton)
-    end
-    return true
-end
-
-ns.liveInstalled = Try(Install) or false
+ns.liveInstalled = true

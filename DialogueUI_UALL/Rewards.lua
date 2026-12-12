@@ -8,8 +8,8 @@
 -- Dialogue UI keeps QuestFrame hidden, so the item button is never on screen. A cast bar is used only while
 -- its unit casts nothing: UALLF's hook would otherwise answer with the name of the spell being cast.
 --
--- Where it goes in: SetItemName of Dialogue UI's item button mixins (it measures the name right after),
--- and Window.lua's InsertText wrapper on the Progress page (lines "- <objective>" from GetQuestLogLeaderBoard).
+-- Where it goes in: after SetItemName of Dialogue UI's item button (we read the name it drew, swap it and
+-- let the button measure it again), and Window.lua's InsertText wrapper on the Progress page (lines "- <objective>" from GetQuestLogLeaderBoard).
 -- An objective line changes only when its name part is a whole item or NPC name UALLF has
 -- ("- Linen Cloth: 3/10"); "- Kobold Vermin slain: 3/10" stays English: UALLF's objective-line table
 -- is only reachable through its quest tracker, and writing there could break the tracker's layout.
@@ -49,34 +49,47 @@ ORACLE.spell = function(en) return Ask(SpellWidget(), en) end
 GATES.item   = { "quests.items", "items.name" }
 GATES.spell  = { "spells.castbar", "spells.name" }
 
--- ── Wrapping Dialogue UI ────────────────────────────────────────────────────────
-
-local wrapped = setmetatable({}, { __mode = "k" })
-
-local function Wrap(obj, key, make)   -- obj[key] = make(original); once per object and key
-    if type(obj) ~= "table" or type(obj[key]) ~= "function" then return end
-    wrapped[obj] = wrapped[obj] or {}
-    if wrapped[obj][key] then return end
-    wrapped[obj][key] = true
-    obj[key] = make(obj[key])
-end
+-- ── Reward buttons ──────────────────────────────────────────────────────────────
 
 local function Try(fn, ...)
     local ok, res = pcall(fn, ...)
     if ok then return res end
 end
 
--- An item, else a spell, else a game label ("Honor", "Experience": rewards that are labels).
-local function RewardName(name)
-    return UA("item", name) or UA("spell", name, true) or UA("label", name, true)
+-- What the button shows now, read back from its name FontString, and UALLF's word for it. Dialogue UI
+-- marks each button with what it holds (objectType, set before the name): an item or a spell asks that
+-- oracle; the rest (currency, faction, skill, "Honor"...) asks for a game label. Amounts stay as they are.
+local ORACLE_FOR = { item = "item", spell = "spell" }
+
+local function Shown(button)
+    local fs = button.Name
+    local en = type(fs) == "table" and fs.GetText and Text(fs:GetText())
+    if not en or en:find("^[%d%s%p]+$") then return nil end
+    local kind = ORACLE_FOR[button.objectType]
+    if kind then return fs, en, UA(kind, en) end
+    return fs, en, UA("label", en, true)
 end
 
-local function WrapItemButton(obj)
-    Wrap(obj, "SetItemName", function(orig)
-        return function(self, name, ...)
-            return orig(self, Text(name) and Try(RewardName, name) or name, ...)
-        end
-    end)
+-- Dialogue UI's own steps after a name (SetItemName): size back to default, the text, fit the button to it.
+local function Refit(button, fs, text)
+    if button.ResetToDefaultSize then button:ResetToDefaultSize() end
+    fs:SetText(text)
+    if button.FitToName then button:FitToName() end
+end
+
+-- Runs after Dialogue UI's SetItemName: the English is drawn and measured, then swapped and measured again.
+-- If that fails half way, the English goes back the same way.
+local function AfterItemName(button)
+    local ok, fs, en, ua = pcall(Shown, button)
+    if not (ok and ua) then return end
+    if not pcall(Refit, button, fs, ua) then pcall(Refit, button, fs, en) end
+end
+
+local hooked = setmetatable({}, { __mode = "k" })
+
+local function HookItemButton(obj)   -- once per object
+    if type(obj) ~= "table" or type(obj.SetItemName) ~= "function" or hooked[obj] then return end
+    if pcall(hooksecurefunc, obj, "SetItemName", AfterItemName) then hooked[obj] = true end
 end
 
 -- "Linen Cloth: 3/10" (Classic), "3/10 Linen Cloth" (Retail), each maybe with "(Complete)" after.
@@ -114,11 +127,10 @@ ns.ProgressLines = ProgressLines   -- Window.lua's InsertText wrapper calls it o
 
 local function Install()
     local f = _G.DUIQuestFrame
-    WrapItemButton(_G.DUIDialogItemButtonMixin)        -- buttons Dialogue UI creates later
-    WrapItemButton(_G.DUIDialogSmallItemButtonMixin)
+    HookItemButton(_G.DUIDialogItemButtonMixin)   -- buttons Dialogue UI creates later (the small buttons show only amounts)
     if type(f) ~= "table" then return false end
     if type(f.itemButtonPool) == "table" and f.itemButtonPool.ProcessAllObjects then
-        pcall(f.itemButtonPool.ProcessAllObjects, f.itemButtonPool, WrapItemButton)
+        pcall(f.itemButtonPool.ProcessAllObjects, f.itemButtonPool, HookItemButton)
     end
     return true
 end

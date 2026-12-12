@@ -327,9 +327,9 @@ local function SafeGetUALLFQuest(questID)
     if ns.qt.active then ns.qt.asked = true end
     DB().asked = true   -- Dialogue UI really uses us (Window.lua's own calls don't count)
     local ok, res = pcall(GetUALLFQuest, questID)
-    if ok then return res end
-    ReportError(tostring(res))
-    return nil
+    if not ok then return ReportError(tostring(res)) end   -- it returns nothing: Dialogue UI keeps the English
+    local named, out = pcall(ns.WithNpcName or error, res)   -- Live.lua: "NPC name: " before the text, as Dialogue UI would
+    return named and out or res
 end
 
 -- Dialogue UI's own copy has all Ukrainian letters (cmap checked: Ґґ Єє Іі Її); the client
@@ -364,8 +364,7 @@ local function Register()
     local ok, err = pcall(DialogueUIAPI.SetTranslator, {
         name = "UALL Forever",
         font = CyrFont,
-        questDataGetter = function(id)   -- Live.lua puts "NPC name: " before the text when Dialogue UI would
-            local r = SafeGetUALLFQuest(id) local ok, named = pcall(ns.WithNpcName or error, r) return ok and named or r end,
+        questDataGetter = SafeGetUALLFQuest,
     })
     db.registered = ok
     if not ok then
