@@ -1,5 +1,5 @@
--- Dialogue UI - UALL: the rest of Dialogue UI's window in Ukrainian, with UALL Forever's own
--- texts only (no strings of ours: what UALLF can't translate stays as Dialogue UI shows it).
+-- Dialogue UI - UALL: the rest of Dialogue UI's window in Ukrainian, with UALL Forever's and ClassicUA's
+-- texts only (no strings of ours: what neither translates stays as Dialogue UI shows it; ClassicUA: Sources.lua).
 --
 -- Where the Ukrainian comes from ("oracles"): UALLF keeps its tables private but translates any
 -- English written into some hidden Blizzard font strings. We write the English there, record what
@@ -76,14 +76,10 @@ local GATES = {
     title = { "interface.storage", "gossip" },
 }
 
-local function KeyHeld(s)
-    local key = s.originalKey or "SHIFT"
-    return (key == "SHIFT" and IsShiftKeyDown and IsShiftKeyDown())
-        or (key == "CTRL" and IsControlKeyDown and IsControlKeyDown())
-        or (key == "ALT" and IsAltKeyDown and IsAltKeyDown()) or false
-end
+local KeyHeld = ns.KeyHeld   -- Core.lua
 
 local function WillTranslate(kind)
+    if ns.UALLFLoaded and not ns.UALLFLoaded() then return false end   -- ClassicUA alone: no UALLF hooks to ask
     if ns.UALLFShowsOriginal() then return false end   -- off, or reverse mode without the key
     local s = _G.UALLFSettingsDB
     if type(s) ~= "table" then return true end
@@ -142,6 +138,9 @@ local function UA(kind, en, quiet)
     return ua
 end
 ns.UA, ns.ORACLE, ns.GATES, ns.Ask = UA, ORACLE, GATES, Ask   -- Rewards.lua adds item and spell oracles
+-- UALLF's word or ClassicUA's, whichever goes first for that part (Sources.lua); UALLF's alone without it.
+local function Only(kind) return function(en) return UA(kind, en) end end
+local Talk, Reply, NpcName = ns.Talk or Only("talk"), ns.Reply or Only("talk"), ns.NpcName or Only("npc")
 
 -- ── Wrapping Dialogue UI ────────────────────────────────────────────────────────
 
@@ -241,7 +240,7 @@ local lastHint
 local function TalkText(self, text, confirm)
     local out
     if confirm then   -- GOSSIP_CONFIRM: the whole paragraph is the line
-        out = UA("talk", StripColor(text))
+        out = Talk(StripColor(text))
     else
         local en
         if self.handler == "HandleQuestGreeting" then
@@ -249,20 +248,20 @@ local function TalkText(self, text, confirm)
         else
             en = Text(C_GossipInfo and C_GossipInfo.GetText and C_GossipInfo.GetText())
         end
-        local ua = en and UA("talk", en)
+        local ua = en and Talk(en)
         out = ua and ReplaceTail(text, en, ua)
         local hint = lastHint
         lastHint = nil
         if hint then
             local base = out or text
             local s, e = base:find(hint .. "\n\n", 1, true)
-            local hu = s and UA("talk", hint)
+            local hu = s and Reply(hint)
             if hu then out = base:sub(1, s - 1) .. hu .. "\n\n" .. base:sub(e + 1) end
         end
     end
     local npc = out and Text(UnitName and UnitName("npc"))
     if npc and out:find(npc .. ": ", 1, true) == 1 then
-        local ua = UA("npc", npc)
+        local ua = NpcName(npc)
         if ua then out = ua .. ": " .. out:sub(#npc + 3) end
     end
     return out
@@ -400,7 +399,7 @@ local function Install()
     local portrait = f.FrontFrame and f.FrontFrame.QuestPortrait   -- quest giver's name
     Wrap(portrait, "SetName", function(orig)
         return function(self, name, ...)
-            return orig(self, Try(UA, "npc", name) or name, ...)
+            return orig(self, Try(NpcName, name) or name, ...)
         end
     end)
     return true

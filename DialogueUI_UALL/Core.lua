@@ -1,4 +1,4 @@
--- Dialogue UI - UALL: Ukrainian quest text from UALL Forever (UALLF) inside Dialogue UI.
+-- Dialogue UI - UALL: Ukrainian quest text from UALL Forever (UALLF) and ClassicUA inside Dialogue UI.
 --
 -- Why a bridge is needed: UALLF translates by rewriting the text of Blizzard's quest window
 -- (hooks on SetText of QuestInfo*/QuestProgress* font strings). Dialogue UI unregisters
@@ -11,7 +11,7 @@
 -- UALLF's own hooks ("probe"): put the English text into the hidden Blizzard font string,
 -- UALLF's SetText hook swaps in the Ukrainian line ($N, $C, $R, $B already substituted),
 -- our own SetText hook records that line, then the font string is put back as it was.
--- If UALLF ever exposes UALLF_GetQuestTranslation(questID), that is used instead.
+-- If UALLF ever exposes UALLF_GetQuestTranslation(questID), that is used instead. ClassicUA: Sources.lua.
 --
 -- This file: the quest body (Detail/Progress/Complete) through that API. Only the quest the
 -- NPC is showing right now (GetQuestID()) is answered: that is the only one Dialogue UI asks
@@ -97,7 +97,7 @@ local function QuestShowsOriginal()
         or type(s) ~= "table" and IsShiftKeyDown and IsShiftKeyDown() or false
 end
 
-ns.Text, ns.Same, ns.DB, ns.UALLFShowsOriginal, ns.QuestShowsOriginal = Text, Same, DB, UALLFShowsOriginal, QuestShowsOriginal
+ns.Text, ns.Same, ns.DB, ns.UALLFShowsOriginal, ns.QuestShowsOriginal, ns.KeyHeld = Text, Same, DB, UALLFShowsOriginal, QuestShowsOriginal, KeyHeld
 -- Window.lua: set while Dialogue UI's FormatQuestText runs; asked = it called our getter there,
 -- i.e. its translation is switched on.
 ns.qt = { active = false, asked = false }
@@ -264,36 +264,27 @@ local function GetUALLFQuest(questID)
     local now = GetTime and GetTime()
     if now and cache.questID == questID and cache.at == now then return ForWindow(cache.data) end
 
-    -- UALLF's own settings first, for either source
-    if QuestShowsOriginal() then
+    -- The original key: English from both sources. UALLF's own off switch: only UALLF's words (Sources.lua).
+    local uallfOn = not QuestShowsOriginal() and (not ns.UALLFLoaded or ns.UALLFLoaded())
+    local cuaOn = ns.CUAReady and ns.CUAReady()
+    if (ns.KeyOriginal and ns.KeyOriginal()) or not (uallfOn or cuaOn) then
         if questID == (GetQuestID and GetQuestID()) then Log({ questID = questID, src = "original", got = "" }) end
         return nil
     end
 
-    local data, source, how, err
-    local api = _G.UALLF_GetQuestTranslation
-    if type(api) == "function" then
-        local ok, res = pcall(api, questID)
-        if ok and type(res) == "table" then
-            -- a copy: never write into another addon's table. Text still holding $N/$B tokens is not
-            -- localized for the player: don't show it, fall back to the probe.
-            local function Clean(v)
-                v = Text(v)
-                local ok2, raw = pcall(function() return v and v:find("%$[NnBbCcRrGg]") end)
-                return (ok2 and not raw) and v or nil
-            end
-            data = { title = Clean(res.title), description = Clean(res.description),
-                     objectives = Clean(res.objectives or res.objective), progress = Clean(res.progress),
-                     completion = Clean(res.completion) }
-            if not (data.description or data.progress or data.completion) then data = nil end
-            source = data and "api" or nil
-        end
-    end
-    if not data then
-        if questID ~= (GetQuestID and GetQuestID()) then return nil end
+    -- UALLF first (its API if it ever has one, else the probe), then ClassicUA for what UALLF lacks
+    local data, source, how, err, ai = uallfOn and ns.UALLFApiQuest and ns.UALLFApiQuest(questID) or nil
+    source = data and "api" or nil
+    if uallfOn and not data and questID == (GetQuestID and GetQuestID()) then
         data, how, err = ProbeQuest(questID)
         source = "probe"
     end
+    if cuaOn then
+        local merged, added
+        merged, added, ai = ns.MergeQuest(questID, data)
+        if added then data, source = merged, (source or "") .. added end
+    end
+    if not data then return nil end
 
     -- Dialogue UI treats a quest without a title as untranslated; keep the English title
     -- when only UALLF's title setting is off.
@@ -303,7 +294,7 @@ local function GetUALLFQuest(questID)
 
     Log({ questID = questID, src = source, got = Fields(data), questLog = how,
           window = type(DUIQuestFrame) == "table" and DUIQuestFrame.handler or nil,
-          err = err, title = data.title })
+          err = err, title = data.title, ai = ai or nil })
     if err then ReportError(err) end
 
     local result
@@ -362,7 +353,7 @@ local function Register()
     -- Dialogue UI reports a refusal with a chat line, not an error; db.asked shows that the
     -- getter is really in use.
     local ok, err = pcall(DialogueUIAPI.SetTranslator, {
-        name = "UALL Forever",
+        name = ns.SourceNames and ns.SourceNames() or "UALL Forever",   -- its tooltip: "Translation source"
         font = CyrFont,
         questDataGetter = SafeGetUALLFQuest,
     })
@@ -407,6 +398,8 @@ local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_LOGIN")
+    -- Neither source (ClassicUA, an OptionalDep, sets its API at its own PLAYER_LOGIN, before ours): change nothing.
+    if ns.UALLFLoaded and not ns.UALLFLoaded() and not (ns.CUAReady and ns.CUAReady()) then return end
     for _, t in ipairs(TARGETS) do HookCapture(_G[t.widget]) end
     UkrainianOnly()
     Register()
@@ -441,18 +434,20 @@ local function Slash(msg)
         return
     end
     local settings = _G.UALLFSettingsDB
-    Print(("версія %s · API Dialogue UI: %s · підключено: %s%s · UALLF: %s%s"):format(
+    Print(("версія %s · API Dialogue UI: %s · підключено: %s%s · UALLF: %s%s · API ClassicUA: %s"):format(
         VERSION,
         (DialogueUIAPI and DialogueUIAPI.SetTranslator) and "є" or "|cffff6060немає|r",
         db.registered and "так" or "|cffff6060ні|r",
         db.registered and not db.asked and " (Dialogue UI ще не просив перекладу)" or "",
         (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("UALLF")) and "завантажено" or "|cffff6060не завантажено|r",
-        (type(settings) == "table" and settings.enabled == false) and " (переклад UALLF вимкнено в налаштуваннях)" or ""))
+        (type(settings) == "table" and settings.enabled == false) and " (переклад UALLF вимкнено в налаштуваннях)" or "",
+        (ns.CUAReady and ns.CUAReady()) and "є" or "немає"))
     local last = db.log[#db.log]
     if last then
-        local SOURCE = { api = "API UALL Forever", probe = "зчитано з вікна", original = "оригінал" }
+        local SOURCE = { api = "API UALL Forever", probe = "зчитано з вікна", original = "оригінал", cua = "ClassicUA" }
+        local src = tostring(last.src):gsub("%+cua$", "")   -- "probe+cua": UALLF's text, ClassicUA filled the rest
         Print(("останнє: завдання %s, джерело: %s, поля «%s»%s"):format(tostring(last.questID),
-            SOURCE[last.src] or tostring(last.src), tostring(last.got), last.err and (" · помилка: " .. last.err) or ""))
+            (SOURCE[src] or src) .. (src ~= tostring(last.src) and " + ClassicUA" or ""), tostring(last.got), last.err and (" · помилка: " .. last.err) or ""))
     end
     Print("літери полів: t — назва, d — опис, o — цілі, p — прогрес, c — завершення. /duall test — перевірити відкрите завдання.")
 end

@@ -1,5 +1,5 @@
 -- Dialogue UI - UALL: parts of the window that follow the game's own data and UALL Forever's
--- show-the-English key. Same rules as Window.lua: UALLF's words only (through Window.lua's oracles),
+-- show-the-English key. Same rules as Window.lua: UALLF's and ClassicUA's words only (Sources.lua picks),
 -- any error of ours leaves the English.
 --
 --   Reply options and quests in an NPC's list: Window.lua's SetButtonText wrapper asks here first.
@@ -16,8 +16,9 @@
 --     can make Dialogue UI auto-pick an option.
 
 local _, ns = ...
-local Text, Same, UA = ns.Text, ns.Same, ns.UA
-if not (Text and Same and UA) then return end   -- Core.lua or Window.lua didn't load: stay English
+local Text, UA = ns.Text, ns.UA
+local Reply, QuestTitle, NpcName = ns.Reply, ns.QuestTitle, ns.NpcName   -- UALLF's or ClassicUA's (Sources.lua)
+if not (Text and UA and Reply and QuestTitle and NpcName) then return end   -- a file didn't load: stay English
 
 local function Try(fn, ...)
     local ok, res = pcall(fn, ...)
@@ -40,11 +41,11 @@ end
 -- The label without its key prefix ("<key>. ", "1." by default), maybe coloured.
 local function ByLabel(name, Strip)
     local prefix, rest = name:match("^([%w%-]+%. )(.+)$")
-    local ua = rest and UA("talk", Strip(rest))
+    local ua = rest and Reply(Strip(rest))
     if not ua then
         if prefix and prefix:find("^%d+%. $") then return nil end   -- a number: it was a key prefix
         prefix, rest = nil, name
-        ua = UA("talk", Strip(name))
+        ua = Reply(Strip(name))
         if not ua then return nil end
     end
     local color = rest:match("^(|c%x%x%x%x%x%x%x%x)") or rest:match("^(|cn[%w_]+:)")
@@ -65,7 +66,7 @@ function ns.OptionText(button, name, Strip)
     local en = Try(OptionEnglish, button.gossipOptionID)
     en = en and Strip(en)
     if not (en and name:find(en, 1, true)) then return ByLabel(name, Strip) end
-    local ua = UA("talk", en)
+    local ua = Reply(en)
     return ua and Swap(name, en, ua, true)
 end
 
@@ -89,12 +90,10 @@ local function QuestEnglish(questID)
 end
 
 -- Window.lua's ButtonText calls this for quest buttons; `fallback` is its ListTitle (by the label alone).
--- UALLF's bag lookup checks UI strings and NPC names before quest titles: such a hit isn't the quest's own.
 function ns.QuestLabel(button, name, fallback)
     local en = Try(QuestEnglish, button.questID)
     if not (en and Swap(name, en, "")) then return fallback(name) end
-    local ua = UA("title", en)
-    if ua and (Same(ua, UA("label", en, true)) or Same(ua, UA("npc", en, true))) then return nil end
+    local ua = QuestTitle(button.questID, en)
     return ua and Swap(name, en, ua)
 end
 
@@ -108,7 +107,7 @@ function ns.WithNpcName(r)
     if not (UnitExists and UnitExists("npc")) then return r end
     local en = Text(UnitName("npc"))
     if not en then return r end
-    local name = UA("npc", en) or en
+    local name = NpcName(en) or en
     local out = {}
     for k, v in pairs(r) do out[k] = v end
     for _, k in ipairs({ "description", "progress", "completion" }) do
@@ -119,9 +118,11 @@ end
 
 -- ── Redraw when UALLF's original key flips ──────────────────────────────────────
 
+-- UALLF's state and the key for every source (Sources.lua): either flip changes the page.
 local function ShowsOriginal()
     local ok, v = pcall(ns.QuestShowsOriginal or error)
-    return ok and v or false
+    local ok2, k = pcall(ns.KeyOriginal or error)
+    return tostring(ok and v or false) .. tostring(ok2 and k or false)
 end
 
 -- Quest pages whose drawing depends only on the quest; the Complete page's picked reward is put back.
@@ -147,7 +148,7 @@ end
 ns.Redraw = Redraw
 
 -- Next frame, once per frame: Core.lua answers Dialogue UI from its per-frame cache within one frame.
-local shown, queued = ShowsOriginal(), false   -- UALLF's settings are loaded: it is our dependency
+local shown, queued = ShowsOriginal(), false   -- UALLF's settings, if it's on, are loaded before us (OptionalDeps)
 local function RedrawNow()
     queued = false
     Redraw()

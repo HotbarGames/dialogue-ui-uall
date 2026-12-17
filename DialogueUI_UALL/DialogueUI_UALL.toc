@@ -3,7 +3,8 @@
 ## Notes: Dialogue UI's quest and NPC window in Ukrainian, with UALL Forever's translations. No setup needed.
 ## Author: HotbarGames
 ## Version: 1.0.2
-## Dependencies: DialogueUI, UALLF
+## Dependencies: DialogueUI
+## OptionalDeps: UALLF, ClassicUA
 ## SavedVariables: DialogueUI_UALL_DB
 ## IconTexture: Interface\AddOns\DialogueUI_UALL\Logo
 ## X-Category: Localization
@@ -11,6 +12,7 @@
 ## X-Curse-Project-ID: 1779758
 
 Core.lua
+Sources.lua
 Window.lua
 Rewards.lua
 Live.lua

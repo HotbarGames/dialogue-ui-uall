@@ -1,5 +1,6 @@
 -- Dialogue UI - UALL: names on the reward and required-item buttons, and the objective progress lines of
--- the Progress page, from UALL Forever's own data (no words of ours: what UALLF lacks stays English).
+-- the Progress page, from UALL Forever's and ClassicUA's data (no words of ours: what both lack stays English).
+-- ClassicUA (Sources.lua) answers by the item's or spell's ID and translates whole objective lines.
 --
 -- Two more oracles (Window.lua's header says how an oracle works):
 --   item   QuestProgressItem1's name (QuestHooks pins it: itemNames by English name)  settings quests.items, items.name
@@ -10,7 +11,7 @@
 --
 -- Where it goes in: after SetItemName of Dialogue UI's item button (we read the name it drew, swap it and
 -- let the button measure it again), and Window.lua's InsertText wrapper on the Progress page (lines "- <objective>" from GetQuestLogLeaderBoard).
--- An objective line changes only when its name part is a whole item or NPC name UALLF has
+-- Without ClassicUA's line, one changes only when its name part is a whole item or NPC name UALLF has
 -- ("- Linen Cloth: 3/10"); "- Kobold Vermin slain: 3/10" stays English: UALLF's objective-line table
 -- is only reachable through its quest tracker, and writing there could break the tracker's layout.
 
@@ -66,6 +67,8 @@ local function Shown(button)
     local en = type(fs) == "table" and fs.GetText and Text(fs:GetText())
     if not en or en:find("^[%d%s%p]+$") then return nil end
     local kind = ORACLE_FOR[button.objectType]
+    if kind == "item" and ns.ItemName then return fs, en, ns.ItemName(button.itemID, en) end    -- Sources.lua: ClassicUA by ID too
+    if kind == "spell" and ns.SpellName then return fs, en, ns.SpellName(button.spellID, en) end
     if kind then return fs, en, UA(kind, en) end
     return fs, en, UA("label", en, true)
 end
@@ -95,6 +98,10 @@ end
 -- "Linen Cloth: 3/10" (Classic), "3/10 Linen Cloth" (Retail), each maybe with "(Complete)" after.
 local function LineUA(body)
     local core, done = body:match("^(.-)%s*%(([^%(%)]+)%)$")
+    local whole = ns.ObjectiveLine and ns.ObjectiveLine(GetQuestID and GetQuestID(), body)   -- ClassicUA: the whole
+    if whole and whole ~= body and not (done and whole:find("(" .. done .. ")", 1, true)) then   -- line, "(Complete)"
+        return whole                                                                        -- too, unless left English
+    end
     if not core then core = body end
     local doneUA = done and UA("label", done, true)
     if done and not doneUA then return nil end   -- never half English

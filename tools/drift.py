@@ -1,11 +1,11 @@
-"""Did Dialogue UI or UALL Forever change since this addon was last checked against them?
+"""Did Dialogue UI, UALL Forever or ClassicUA change since this addon was last checked against them?
 
     python3 tools/drift.py            exit 0: nothing changed; exit 1: one line per change
     python3 tools/drift.py --update   record today's state in tools/drift.json
     exit 2: the AddOns folder is missing, or (--update) none of the checked files is in it
 
 drift.json holds only version strings and sha1 sums of the installed files our code leans on
-(UALLF's hooks behind our oracles, Dialogue UI's version for its private methods we wrap):
+(UALLF's hooks behind our oracles, Dialogue UI's version for its private methods we wrap, ClassicUA's API):
 no third-party text. Works from any folder (uadd's update skill runs it from ../uadd).
 """
 import argparse
@@ -20,9 +20,11 @@ STATE = os.path.join(HERE, "drift.json")
 LIVE_DIRS = ["/mnt/c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns",
              "C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns",
              "/c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns"]
-VERSIONS = {"DialogueUI": "DialogueUI/DialogueUI.toc", "UALLF": "UALLF/UALLF.toc"}
+VERSIONS = {"DialogueUI": "DialogueUI/DialogueUI.toc", "UALLF": "UALLF/UALLF.toc",
+            "ClassicUA": "ClassicUA/ClassicUA_Vanilla.toc"}
 HASHED = ["UALLF/DialogueUIHooks.lua", "UALLF/QuestHooks.lua", "UALLF/GossipHooks.lua",
-          "UALLF/StorageHooks.lua", "UALLF/CastBarHooks.lua", "UALLF/ChatHooks.lua"]
+          "UALLF/StorageHooks.lua", "UALLF/CastBarHooks.lua", "UALLF/ChatHooks.lua",
+          "ClassicUA/scripts/api.lua"]
 MISSING = "missing"
 
 
