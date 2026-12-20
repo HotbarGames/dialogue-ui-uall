@@ -24,7 +24,7 @@ UALL Forever's or ClassicUA's translations. Maintainer notes for this machine (p
   `size-budget.json`; their numbers may only go down (`python3 tools/check_repo.py --update` records a shrink).
 - A file that needs more room gets split by topic, never a raised number in `size-budget.json`.
 - Never commit `.claude/`, `.mcp.json` or `CLAUDE.local.md` (the repo is public).
-- Check and its tests: `python3 -m unittest discover -s tools` (also runs in CI, `.github/workflows/check.yml`).
+- Check and its tests: `python3 -m unittest discover -s tools`. Run it here; GitHub Actions is off, so `.github/workflows/check.yml` never runs.
 
 <!-- claude-config:dependency-safety START (managed by claude-config; do not edit between the markers — claude-sync.sh keeps this block in step across projects) -->
 ## Dependency safety (supply-chain)
