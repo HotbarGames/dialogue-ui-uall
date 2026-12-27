@@ -1,8 +1,8 @@
 ## Interface: 16001, 16000
 ## Title: Dialogue UI - UALL
-## Notes: Dialogue UI's quest and NPC window in Ukrainian, with UALL Forever's translations. No setup needed.
+## Notes: Dialogue UI's quest and NPC window in Ukrainian, with UALL Forever's or ClassicUA's translations. No setup needed.
 ## Author: HotbarGames
-## Version: 1.0.2
+## Version: 1.1.0
 ## Dependencies: DialogueUI
 ## OptionalDeps: UALLF, ClassicUA
 ## SavedVariables: DialogueUI_UALL_DB

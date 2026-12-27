@@ -12,6 +12,7 @@ required-dependencies:
 
 # shown on the Relations tab, not installed automatically (the voice is a separate choice)
 optional-dependencies:
+  - classicua
   - uall-forever-ukrainian-quest-voiceover-levels-140
 
 manual-changelog:

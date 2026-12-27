@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0
+
+**Українською:**
+
+- Тепер аддон дружить і з ClassicUA. Стоїть UALL Forever, ClassicUA чи обидва — вікно Dialogue UI говорить
+  українською. Більше друзів — менше англійської.
+- Коли стоять обидва, тексти завдань і розмов беруться з UALL Forever, а імена NPC, назви предметів і заклять —
+  з ClassicUA. Чого бракує одному, підставляє інший.
+- З ClassicUA рядки цілей на сторінці прогресу перекладаються цілком, навіть «вбито». Кобольдів, щоправда, досі
+  треба бити самому.
+- Клавіша показу оригіналу показує англійський текст з обох джерел. Без UALL Forever це клавіша підказок
+  ClassicUA (типово Alt) — та сама, що й у UADD.
+- Чого немає в жодному з них, лишається англійською. Чесно, як і раніше: своїх слів ми не вигадуємо.
+
+**English:**
+
+- Now friends with ClassicUA too. UALL Forever, ClassicUA or both: Dialogue UI's window speaks Ukrainian.
+  More friends, less English.
+- With both installed, quest and NPC talk come from UALL Forever, and NPC, item and spell names from ClassicUA.
+  Whatever one lacks, the other fills in.
+- With ClassicUA, objective lines on the Progress page are translated whole, "slain" ones included. The kobolds
+  still have to be slain by hand.
+- The show-original key shows English from both sources. Without UALL Forever it is ClassicUA's tooltip key
+  (Alt by default), the same one UADD uses.
+- What neither has stays English. Same as before: we don't make up words of our own.
+
 ## 1.0.2
 
 - Rewards speak Ukrainian too: item and spell names on the reward and required-item buttons come from

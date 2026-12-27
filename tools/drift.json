@@ -1,12 +1,12 @@
 {
  "sha1 ClassicUA/scripts/api.lua": "4929d17c4a0d3355accf8974f0e6a7a939bd8075",
- "sha1 UALLF/CastBarHooks.lua": "92638b11b2f0b4b0649211f135c396c8eedf007c",
+ "sha1 UALLF/CastBarHooks.lua": "82c2aec11323b72e6804375434163a84a24a09dc",
  "sha1 UALLF/ChatHooks.lua": "ffd56dbe0e9a7115fa3c60ae941a0a4c36477079",
  "sha1 UALLF/DialogueUIHooks.lua": "183228996d11d631239c2e9b22565596d1c41a19",
- "sha1 UALLF/GossipHooks.lua": "8e3065feab821900cdd6dc35f8cb23b4351eaaa9",
- "sha1 UALLF/QuestHooks.lua": "0b941a9cb8a325ef6aa9a2c32bc4708a1c5fed9f",
- "sha1 UALLF/StorageHooks.lua": "91550dd4f4f92f9e2a0f62c76c8d5f391d66dde7",
+ "sha1 UALLF/GossipHooks.lua": "49e4a0c0900d07eb47ed6de860c333a1b0e7909c",
+ "sha1 UALLF/QuestHooks.lua": "8651d9ff2f3a878336cf0714475846339e1faa79",
+ "sha1 UALLF/StorageHooks.lua": "eee6d541d83e31dd36d08abd176db1b72d9f8b36",
  "version ClassicUA": "7.2",
  "version DialogueUI": "1.0.7 e",
- "version UALLF": "1.0.24"
+ "version UALLF": "1.0.25"
 }
